@@ -8,7 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; img-src data: blob:; connect-src https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'">
 <title>보문고 친목회</title>
 <meta property="og:title" content="보문고 친목회">
-<meta name="app-version" content="1.1.2">
+<meta name="app-version" content="1.1.3">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232E70BE'/%3E%3Cpath d='M7 11.5h18V23a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 7 23z' fill='%23CBE0F3'/%3E%3Cpath d='M7 11.5 16 18l9-6.5A1.5 1.5 0 0 0 23.500 10h-15A1.5 1.500 0 0 0 7 11.500z' fill='%23fff'/%3E%3C/svg%3E">
 <style>
 @font-face{font-family:Pretendard;font-weight:45 930;font-display:swap;src:url(font.woff2) format("woff2")}
@@ -314,7 +314,7 @@ var Core = (function () {
     return months(D, year).map(function (M) {
       var l = [], at = {};
       M.rows.forEach(function (r) {
-        if (r.s !== 'out') return; var g = r.c === '축의' || r.c === '조의' ? r.c : r.c === '퇴임' || r.c === '퇴임식' ? '퇴임' : '기타';
+        if (r.s !== 'out') return; var g = r.c === '축의' || r.c === '조의' ? r.c : r.c === '퇴임' ? '퇴임' : '기타'; // 퇴임식 식사, 간식처럼 출납부에 적은 것은 기타로 묶는다
         if (r.src === 'event') { var e = D.events[r.id], x = at[r.id]; if (!x) { x = at[r.id] = { g: g, w: r.w, t: r.t, how: [], a: 0, src: 'event', id: r.id }; l.push(x); } x.a += r.a; if (r.part === 'm') x.how.unshift(units(e) || (e.h === 'rule' ? '정해진 금액' : '직접 정한 금액')); else x.how.push(flowerName(e) + (e.fw ? '(' + e.fw + ')' : '')); }
         else if (r.c === '세금') { var z = at.tax; if (!z) { z = at.tax = { g: g, w: '', t: '세금', how: [], a: 0 }; l.push(z); } z.a += r.a; }
         else l.push({ g: g, w: '', t: r.t, how: r.x ? [r.x] : [], a: r.a, src: 'book', id: r.id });
@@ -351,10 +351,9 @@ var Core = (function () {
     L.forEach(function (r) {
       if (r.s !== 'out') return;
       if (r.src === 'event') { var e = D.events[r.id], x = at[r.id]; if (!x) { x = at[r.id] = { d: r.d, w: r.w, t: r.t, x: e.x || '', u: units(e), a: 0, f: 0 }; by[KIND[e.k].g].push(x); } if (r.part === 'f') x.f += r.a; else { x.a += r.a; x.d = r.d; } }
-      else if (r.c === '퇴임식') by.퇴임.push({ d: r.d, w: '', t: r.t, x: r.x, u: '', a: r.a, f: 0 });
       else if (r.c === '세금') tax += r.a;
       else if (r.c === '축의' || r.c === '조의') by[r.c].push({ d: r.d, w: '', t: r.t, x: r.x, u: '', a: r.a, f: 0 });
-      else if (r.c === '기타') by.기타.push({ d: r.d, w: '', t: r.t, x: r.x, u: '', a: r.a, f: 0 });
+      else if (r.c === '기타' || r.c === '퇴임식') by.기타.push({ d: r.d, w: '', t: r.t, x: r.x, u: '', a: r.a, f: 0 });
     });
     var give = g('out', ['기부금']).map(function (r) { return { d: r.d, w: '', t: r.t, x: r.x, u: '', a: r.a, f: 0 }; });
     if (tax) by.기타.push({ d: '', w: '', t: '세금', x: '지방세, 결산소득세', u: '', a: tax, f: 0, tax: 1 });
@@ -538,7 +537,7 @@ const dirty = () => { S.dirty = true; };
 /* ── 부품 ── */
 const FRONT = 'M0 13C0 3 8 0 15 5L87 46C95 51 105 51 113 46L185 5C192 0 200 3 200 13V146C200 154 194 160 186 160H14C6 160 0 154 0 146Z';
 const LOOK = { 축의: ['var(--f1)', 'var(--b1)', 'var(--n1)'], 조의: ['var(--f2)', 'var(--b2)', 'var(--n2)'], 퇴임: ['var(--f3)', 'var(--b3)', 'var(--n3)'], 기타: ['var(--f3)', 'var(--b3)', 'var(--n3)'] };
-const TONE = { 축의: '#74A9DA', 조의: '#AEB9C4', 퇴임: '#BDD7EF', 기타: '#E3E8ED' };
+const TONE = { 축의: '#74A9DA', 조의: '#AEB9C4', 퇴임: '#BDD7EF', 기타: '#D3DBE3' };
 const Env = ({ g, big, top, sub, name, won: w, note, bump, onClick, label }) => { const [f, b, n] = LOOK[g] || LOOK.기타, T = big ? 'div' : 'button'; return html`<${T} type=${big ? undefined : 'button'} class=${'env' + (big ? ' L' : '')} aria-label=${label} onClick=${onClick}><span class="bk" style=${'background:' + b}></span><span class="pp" style=${bump ? 'animation:' + bump : ''}><span class="a">${top}</span><span class="b">${sub}</span></span><svg aria-hidden="true" viewBox="0 0 200 160" preserveAspectRatio="none"><path d=${FRONT} fill=${big && g === '조의' ? '#E9EEF2' : f}></path></svg><span class="c"><span class="n">${name}</span><span class="w">${w}<i>원</i></span><span class="x" style=${big ? '' : 'color:' + n}>${note}</span></span><//>`; };
 const Mini = ({ g }) => { const [f, b] = LOOK[g] || LOOK.기타; return html`<svg aria-hidden="true" width="34" height="27" viewBox="0 0 200 160" style="flex:none"><rect width="200" height="150" rx="16" fill=${b}></rect><path d=${FRONT} fill=${g === '조의' ? '#E9EEF2' : f}></path></svg>`; };
 const Arrow = ({ to, label, off, onClick }) => html`<button type="button" class="ar" aria-label=${label} disabled=${off} onClick=${onClick}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d=${to < 0 ? 'm15 5-7 7 7 7' : 'm9 5 7 7-7 7'}></path></svg></button>`;
@@ -731,7 +730,7 @@ function evCalc(f) {
 /** 그해의 경조사 목록: 회원 경조사와, 출납부에 직접 적은 퇴임식 간식 같은 것 */
 function evList(D, Y) {
   const l = []; Core.each(D.events, (e, id) => { if (e.old) return; const y = [e.p, e.fd].filter(Boolean).map((d) => d.slice(0, 4)), wait = (e.a && !e.p) || (e.fa && !e.fd); if (y.includes(String(Y)) || (wait && e.d.slice(0, 4) === String(Y))) l.push({ id, src: 'event', m: e.m, g: KIND[e.k].g, d: e.p || e.fd || e.d, w: e.w, t: title(e), x: e.x || '', u: Core.units(e), a: e.a || 0, f: e.fa || 0, wait, o: e.o || 0 }); });
-  Core.each(D.book, (b, id) => { if (b.s === 'out' && b.d.slice(0, 4) === String(Y) && ['퇴임식', '축의', '조의', '기타'].includes(b.c)) l.push({ id, src: 'book', g: b.c === '퇴임식' ? '퇴임' : b.c, d: b.d, w: '', t: b.t, x: b.x || '', u: '', a: b.a, f: 0, o: b.o || 0 }); });
+  Core.each(D.book, (b, id) => { if (b.s === 'out' && b.d.slice(0, 4) === String(Y) && ['퇴임식', '축의', '조의', '기타'].includes(b.c)) l.push({ id, src: 'book', g: b.c === '퇴임식' ? '기타' : b.c, d: b.d, w: '', t: b.t, x: b.x || '', u: '', a: b.a, f: 0, o: b.o || 0 }); });
   return l.sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : b.o - a.o));
 }
 const openRow = (e) => openWin(e.src === 'event' ? 'event' : 'book', { id: e.id });
