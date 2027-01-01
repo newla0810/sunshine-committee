@@ -8,7 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; img-src data: blob:; connect-src https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'">
 <title>보문고 친목회</title>
 <meta property="og:title" content="보문고 친목회">
-<meta name="app-version" content="1.1.5">
+<meta name="app-version" content="1.1.6">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232E70BE'/%3E%3Cpath d='M7 11.5h18V23a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 7 23z' fill='%23CBE0F3'/%3E%3Cpath d='M7 11.5 16 18l9-6.5A1.5 1.5 0 0 0 23.500 10h-15A1.5 1.500 0 0 0 7 11.500z' fill='%23fff'/%3E%3C/svg%3E">
 <style>
 @font-face{font-family:Pretendard;font-weight:45 930;font-display:swap;src:url(font.woff2) format("woff2")}
@@ -405,7 +405,9 @@ var Core = (function () {
     return l.filter(function (x) { return x.k <= end && (x.k >= from || x.stay); }).sort(function (a, b) { return ko(a.k, b.k); });
   }
 
-  /* ── 다른 선생님에게 보이는 것: 본인 기록, 지급 기준, 결산서 첫 장만. 회비와 결산서는 가장 최근 해 것만 보낸다 ── */
+  /* ── 다른 선생님에게 보이는 것: 본인 기록, 지급 기준, 결산서 첫 장만. 회비는 가장 최근 해, 결산서는 최근 두 해 것만 보낸다 ── */
+  /** 선생님들에게 결산서가 보이는 해: 기록이 있는 최근 두 해. 총무가 칸을 끈 해는 여기서 빼고 보낸다 */
+  function recent(D, today) { for (var l = [], y = +today.slice(0, 4), y0 = firstYear(D); y >= y0 && l.length < 2; y--) if (rows(D, y).length) l.push(y); return l; }
   /** 결산서 첫 장에 나오는 것만 남긴다. 누가 무슨 일로 받았는지(지출 세부 내역)는 보내지 않는다 */
   function brief(D, R, today) { var now = +today.slice(0, 4) === R.year, made = madeOn(D, R.year), d = made || (now ? today : R.year + '-12-31'); return { year: R.year, date: d, to: upTo(d, R.year), going: now && !made ? 1 : 0, inc: R.inc, tin: R.tin, tout: R.tout, bal: R.bal, n: R.n, cnt: R.cnt, held: R.held, sign: R.sign, groups: R.groups.map(function (q) { return { g: q.g, n: q.n, sum: q.sum, tax: q.n === 1 && q.rows[0].tax ? 1 : 0 }; }), brief: 1 }; }
   function personView(D, mid, today) {
@@ -413,8 +415,7 @@ var Core = (function () {
     for (var y = Y; y >= y0 && !fee.length; y--) { var c = cells(D, m, y, pm); if (c.some(function (x) { return x !== 'n' && x !== 'w'; })) fee.push({ y: y, c: c, a: cellSum(D, c, y) }); }
     var left = {}; Object.keys(D.rules.k).forEach(function (k) { var r = D.rules.k[k]; if (r.lim && k !== 'lv') left[k] = Math.max(0, r.lim - used(D, mid, k).length); });
     var shop = JSON.parse(JSON.stringify(D.rules)); delete shop.shop; delete shop.old;
-    // 따로 감추지 않았으면 보인다. 올해 것이 아직 진행 중이면 지난해 결산서도 함께 보낸다 (새해 첫 기록을 적어도 사라지지 않게)
-    var reps = []; for (var r = Y; r >= Y - 1 && (!reps.length || reps[0].going); r--) if (!((D.years || {})[r] || {}).hide && rows(D, r).length) reps.push(brief(D, report(D, r, today), today));
+    var reps = recent(D, today).filter(function (r) { return !((D.years || {})[r] || {}).hide; }).map(function (r) { return brief(D, report(D, r, today), today); });
     return {
       n: m.n, g: m.g, q: m.q, since: since(m), fee: fee, left: left, rules: shop, now: { ym: ym, n: count(D, ym), unit: unit(D, ym) },
       got: eventsOf(D, mid).map(function (x) { var e = x.e; return { t: title(e), g: KIND[e.k].g, k: e.k, d: e.d, old: e.old ? 1 : 0, u: units(e), a: e.a || 0, fa: e.fa || 0, fn: flowerName(e), mn: moneyName(KIND[e.k].g), wait: !e.old && ((e.a && !e.p) || (e.fa && !e.fd)) ? 1 : 0 }; }).reverse(),
@@ -467,7 +468,7 @@ var Core = (function () {
     title: title, moneyName: moneyName, flowerName: flowerName, units: units, had: had, used: used, leavePaid: leavePaid, stillFlower: stillFlower, eventsOf: eventsOf, gotText: gotText, received: received, paidOf: paidOf,
     rows: rows, firstYear: firstYear, opening: opening, closing: closing, fixedOpen: fixedOpen, held: held, months: months, spent: spent,
     dueWant: dueWant, dueGot: dueGot, dues: dues, cells: cells, cellSum: cellSum, paidMap: paidMap,
-    report: report, madeOn: madeOn, officers: officers, term: term, signOps: signOps, checks: checks, upcoming: upcoming, personView: personView, bad: bad, apply: apply, fresh: fresh
+    report: report, madeOn: madeOn, recent: recent, officers: officers, term: term, signOps: signOps, checks: checks, upcoming: upcoming, personView: personView, bad: bad, apply: apply, fresh: fresh
   };
 })();
 
@@ -1011,7 +1012,7 @@ function Report() {
   ${prev.length > 0 && html`<section style="margin-top:36px;padding:0 8px"><h2 style="font-size:18px;font-weight:800;padding-bottom:8px;border-bottom:2px solid var(--main)">다른 해 결산서</h2>${prev.map((q) => { const p = Core.report(D, q); return html`<div class="num" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 30px;padding:10px 0;border-bottom:1px solid var(--line)"><strong style="font-size:18px;min-width:70px">${q}년</strong><span class="sub">총수입 <span style="color:var(--ink)">${won(p.tin)}원</span></span><span class="sub">총지출 <span style="color:var(--ink)">${won(p.tout)}원</span></span><span class="sub" style="flex:1 1 160px">잔액 <span style="color:var(--ink)">${won(p.bal)}원</span></span><button type="button" class="so t m" onClick=${async () => { await pickYear(q); scrollTo(0, 0); }}>열어 보기</button></div>`; })}</section>`}</main>`;
 }
 function SignForm({ y, R, O }) {
-  const [s, setS] = useState(R.sign.slice(0, 4).concat(['', '', '', '']).slice(0, 4)), [d, setD] = useState(R.date), [show, setShow] = useState(!O.hide), near = y >= thisY() - 1;
+  const [s, setS] = useState(R.sign.slice(0, 4).concat(['', '', '', '']).slice(0, 4)), [d, setD] = useState(R.date), [show, setShow] = useState(!O.hide), near = Core.recent(S.D, S.today).includes(y);
   // 올해 것을 12월 전에 날짜를 고치지 않고 저장하면 작성일은 남기지 않는다. 남기면 연말 결산서에 그 날짜가 그대로 나온다
   async function submit() { const v = { ...copy(O), sign: s.map((x) => x.trim()) }; if (O.date || d !== S.today || y !== thisY() || S.today.slice(5, 7) === '12') v.date = d || R.date; delete v.show; if (show) delete v.hide; else v.hide = 1; await save([{ t: 'years', id: String(y), v }], y + '년 결산서: 결재란, 작성일' + (show ? '' : ', 선생님들에게 보이지 않기')); }
   return html`<div style="display:flex;align-items:center;justify-content:space-between;margin:26px 0 10px"><h2 style="font-size:20px;font-weight:800">결재란 이름</h2><button type="button" class="so t m" style="min-height:44px" onClick=${submit}>저장</button></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:8px">${['총무', '회장', '감사', '감사'].map((l, i) => html`<label style="display:flex;align-items:center;gap:12px"><span style="flex:0 0 48px;font-weight:600">${l}</span><input class="in" type="text" maxlength="20" value=${s[i]} onInput=${(e) => { dirty(); const n = s.slice(); n[i] = e.target.value; setS(n); }} /></label>`)}<label style="display:flex;align-items:center;gap:12px"><span style="flex:0 0 48px;font-weight:600">작성일</span><${DateIn} w="100%" label="작성일" v=${d} set=${(x) => { dirty(); setD(x); }} /></label></div>
